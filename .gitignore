@@ -1,0 +1,6 @@
+node_modules/
+*.webm
+/demo.gif
+/demo.mp4
+/card.png
+.DS_Store

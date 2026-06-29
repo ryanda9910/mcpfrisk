@@ -1,0 +1,15 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="mcpfrisk">
+  <rect width="128" height="128" rx="28" fill="#0D0F12"/>
+  <rect x="0.5" y="0.5" width="127" height="127" rx="27.5" stroke="#34D399" stroke-opacity="0.18"/>
+  <!-- a tool-definition card -->
+  <rect x="28" y="28" width="60" height="64" rx="8" fill="none" stroke="#3A4048" stroke-width="5"/>
+  <!-- tool name + clean description lines -->
+  <line x1="38" y1="42" x2="62" y2="42" stroke="#34D399" stroke-width="5" stroke-linecap="round"/>
+  <line x1="38" y1="54" x2="78" y2="54" stroke="#3A4048" stroke-width="4" stroke-linecap="round"/>
+  <!-- the poisoned hidden instruction line (red), shorter and faint = hidden -->
+  <line x1="38" y1="65" x2="74" y2="65" stroke="#F87171" stroke-width="4" stroke-linecap="round"/>
+  <line x1="38" y1="76" x2="58" y2="76" stroke="#3A4048" stroke-width="4" stroke-linecap="round"/>
+  <!-- magnifier frisking the poisoned line -->
+  <circle cx="76" cy="72" r="21" fill="none" stroke="#34D399" stroke-width="6"/>
+  <line x1="92" y1="88" x2="104" y2="100" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+</svg>
