@@ -44,7 +44,7 @@ export async function fetchToolsViaHttp(url, { timeoutMs = 20000, headers = {} }
     return msg.result;
   };
 
-  const init = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "mcpfrisk", version: "0.3.0" } } }, 1);
+  const init = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "mcpfrisk", version: "0.4.0" } } }, 1);
   await rpc({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }, null);
   const list = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, 2);
   return { serverInfo: init?.serverInfo || null, tools: list?.tools || [] };
@@ -115,7 +115,7 @@ export async function fetchToolsViaStdio(command, args = [], { timeoutMs = 20000
       const init = await request("initialize", {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: {},
-        clientInfo: { name: "mcpfrisk", version: "0.3.0" },
+        clientInfo: { name: "mcpfrisk", version: "0.4.0" },
       });
       notify("notifications/initialized", {});
       const list = await request("tools/list", {});

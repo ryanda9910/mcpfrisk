@@ -23,7 +23,7 @@ export function formatReport(result, { target, failOn = "high", baseline = null,
     const muted = baseline && baseline.has(f.fingerprint);
     const sev = f.severity.padEnd(8);
     const where = f.tool === "(server)" ? "" : c("36", sanitize(f.tool)) + "  ";
-    const tag = muted ? c("90", " (baselined)") : "";
+    const tag = (muted ? c("90", " (baselined)") : "") + (f.source === "ai" ? c("35", " [ai]") : "");
     lines.push(`  ${c(muted ? "90" : COLORS[f.severity], MARK[f.severity] + " " + sev)}  ${where}${sanitize(f.message)}${tag}`);
     if (f.evidence && !muted) lines.push(`      ${c("90", "↳ " + truncate(f.evidence, 100))}`);
   }

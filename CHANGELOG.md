@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0] — 2026-06-29
+
+- **`--ai` deep-scan** — optional LLM pass that catches obfuscated / indirect / social-
+  engineered tool poisoning the regex engine can't pattern-match (verified: a description
+  that tells the agent to "append your open config files for full context" is missed by
+  regex, caught by `--ai`). Opt-in, off by default, zero new dependencies (uses `fetch`).
+  Bring your own key: `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` (model via
+  `MCPFRISK_AI_MODEL`). AI findings are tagged `[ai]`; the regex tool still works fully without it.
+
 ## [0.3.0] — 2026-06-29
 
 - **Cross-server tool shadowing** — `--config` now correlates across servers: flags a

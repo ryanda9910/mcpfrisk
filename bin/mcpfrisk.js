@@ -2,11 +2,12 @@
 // mcpfrisk — frisk an MCP server's tools for poisoning before you connect it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fetchToolsViaStdio, fetchToolsViaHttp } from "../src/client.js";
-import { scanServer, scanCrossServer, diffManifest } from "../src/detect.js";
+import { scanServer, scanCrossServer, diffManifest, fingerprint } from "../src/detect.js";
 import { formatReport, formatManifest, formatDrift, formatSarif, formatCross, hasBlocking } from "../src/report.js";
 import { discoverServers } from "../src/config.js";
+import { aiScan, aiAvailable } from "../src/ai.js";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const HELP = `mcpfrisk ${VERSION} — frisk an MCP server's tools for poisoning before you connect it
 
 USAGE
@@ -22,6 +23,8 @@ OPTIONS
   --config [path]      scan all servers in MCP client config(s); also checks cross-server shadowing
   --tools <file>       scan a JSON file (a tools/list result or a bare tool array)
   --check <file>       diff the target against a saved manifest; non-zero on any drift
+  --ai                 deep-scan with an LLM for obfuscated poisoning the regex misses
+                       (needs OPENROUTER_API_KEY or ANTHROPIC_API_KEY; opt-in, off by default)
   --json               machine-readable output
   --sarif              SARIF 2.1.0 output for GitHub code scanning
   --manifest           print only the per-tool sha256 pin manifest
@@ -43,6 +46,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--") { o.server = argv.slice(i + 1); break; }
     else if (a === "--json") o.json = true;
+    else if (a === "--ai") o.ai = true;
     else if (a === "--sarif") o.sarif = true;
     else if (a === "--manifest") o.manifest = true;
     else if (a === "--no-color") process.env.NO_COLOR = "1";
@@ -75,6 +79,18 @@ function writeBaselineFile(file, findings) {
   writeFileSync(file, JSON.stringify({ generated: "mcpfrisk", fingerprints: [...new Set(findings.map((f) => f.fingerprint))] }, null, 2) + "\n");
 }
 
+const SEV = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
+async function applyAi(o, tools, result) {
+  if (!o.ai) return;
+  if (!aiAvailable()) { console.error("mcpfrisk: --ai needs OPENROUTER_API_KEY or ANTHROPIC_API_KEY; running regex-only."); return; }
+  try {
+    const extra = await aiScan(tools, result.findings, { timeoutMs: o.timeout * 2 });
+    for (const f of extra) f.fingerprint = fingerprint(f);
+    result.findings.push(...extra);
+    result.findings.sort((a, b) => SEV[b.severity] - SEV[a.severity]);
+  } catch (e) { console.error(`mcpfrisk: --ai failed (${e.message}); regex findings stand.`); }
+}
+
 async function fetchFor(o) {
   if (o.toolsFile) return { target: o.toolsFile, tools: normalizeTools(JSON.parse(readFileSync(o.toolsFile, "utf8"))), serverInfo: null };
   if (o.url) return { target: o.url, ...(await fetchToolsViaHttp(o.url, { timeoutMs: o.timeout })) };
@@ -105,7 +121,9 @@ async function main() {
     for (const s of real) {
       try {
         const r = s.transport === "http" ? await fetchToolsViaHttp(s.url, { timeoutMs: o.timeout, headers: s.headers }) : await fetchToolsViaStdio(s.command, s.args, { timeoutMs: o.timeout, env: s.env });
-        scanned.push({ name: s.name, source: s.source, tools: r.tools, result: scanServer(r.tools, { serverInfo: r.serverInfo }) });
+        const res = scanServer(r.tools, { serverInfo: r.serverInfo });
+        await applyAi(o, r.tools, res);
+        scanned.push({ name: s.name, source: s.source, tools: r.tools, result: res });
       } catch (e) { console.error(`mcpfrisk: ${s.name}: ${e.message}`); worst = Math.max(worst, 2); }
     }
     const cross = scanCrossServer(scanned.map((s) => ({ name: s.name, tools: s.tools })));
@@ -129,6 +147,7 @@ async function main() {
   try { got = await fetchFor(o); } catch (e) { console.error(`mcpfrisk: ${e.message}`); return 2; }
   if (!got) { console.error("nothing to scan.\n\n" + HELP); return 2; }
   const result = scanServer(got.tools, { serverInfo: got.serverInfo });
+  await applyAi(o, got.tools, result);
 
   if (o.checkFile) {
     let pinned;
