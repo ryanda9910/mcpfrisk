@@ -71,7 +71,13 @@ npx github:ryanda9910/mcpfrisk --check pinned.json -- npx -y some-server
 
 `--config` auto-detects the usual config locations (`claude_desktop_config.json`,
 `~/.cursor/mcp.json`, project `.mcp.json` / `.vscode/mcp.json`), scans every server
-declared there, and dedupes ones wired into more than one client.
+declared there, dedupes ones wired into more than one client, and runs a
+**cross-server** pass — flagging a tool that shadows or overrides a tool on another
+server (the cross-origin hijack a single-server scan can't see).
+
+For CI on a noisy repo, `--sarif` emits SARIF 2.1.0 (findings show inline in GitHub
+code scanning) and `--baseline <file>` accepts already-known findings so the job
+fails only on new ones (generate one with `--write-baseline <file>`).
 
 Exit code is `0` when clean, `1` when a finding reaches `--fail-on` (default `high`)
 or the server drifted from a pin, `2` on a usage or connection error — so it drops

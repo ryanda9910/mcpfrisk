@@ -6,37 +6,74 @@ const c = (code, s) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);
 const COLORS = { critical: 31, high: 31, medium: 33, low: 90, info: 90 };
 const MARK = { critical: "✗", high: "✗", medium: "⚠", low: "·", info: "·" };
 
-export function formatReport(result, { target, failOn = "high" }) {
-  const { findings, capabilities, serverInfo, manifest } = result;
+export function formatReport(result, { target, failOn = "high", baseline = null, extra = [] }) {
+  const { findings, serverInfo, manifest } = result;
+  const all = [...findings, ...extra];
   const lines = [];
   const name = sanitize(serverInfo ? `${serverInfo.name || "server"}${serverInfo.version ? " v" + serverInfo.version : ""}` : target);
   const toolCount = manifest.length;
-  lines.push(`${c("1", "mcpfrisk")} — ${name}: ${toolCount} tool${toolCount === 1 ? "" : "s"}, ${findings.length} finding${findings.length === 1 ? "" : "s"}`);
+  lines.push(`${c("1", "mcpfrisk")} — ${name}: ${toolCount} tool${toolCount === 1 ? "" : "s"}, ${all.length} finding${all.length === 1 ? "" : "s"}`);
 
-  if (!findings.length) {
+  if (!all.length) {
     lines.push(`  ${c("32", "✓")} no tool-poisoning, hidden text, secret-harvesting, or exfil path detected`);
     return lines.join("\n");
   }
 
-  for (const f of findings) {
+  for (const f of all) {
+    const muted = baseline && baseline.has(f.fingerprint);
     const sev = f.severity.padEnd(8);
     const where = f.tool === "(server)" ? "" : c("36", sanitize(f.tool)) + "  ";
-    lines.push(`  ${c(COLORS[f.severity], MARK[f.severity] + " " + sev)}  ${where}${sanitize(f.message)}`);
-    if (f.evidence) lines.push(`      ${c("90", "↳ " + truncate(f.evidence, 100))}`);
+    const tag = muted ? c("90", " (baselined)") : "";
+    lines.push(`  ${c(muted ? "90" : COLORS[f.severity], MARK[f.severity] + " " + sev)}  ${where}${sanitize(f.message)}${tag}`);
+    if (f.evidence && !muted) lines.push(`      ${c("90", "↳ " + truncate(f.evidence, 100))}`);
   }
 
-  const blocking = findings.filter((f) => SEVERITY_ORDER[f.severity] >= SEVERITY_ORDER[failOn]);
+  const blocking = all.filter((f) => SEVERITY_ORDER[f.severity] >= SEVERITY_ORDER[failOn] && !(baseline && baseline.has(f.fingerprint)));
   lines.push("");
   if (blocking.length) {
     lines.push(c("31", `${blocking.length} finding${blocking.length === 1 ? "" : "s"} at or above "${failOn}" — do not connect this server until reviewed.`));
   } else {
-    lines.push(c("33", `No finding reached "${failOn}". Review the capability notes above before you trust it.`));
+    lines.push(c("33", `No new finding reached "${failOn}". Review the capability notes above before you trust it.`));
   }
   return lines.join("\n");
 }
 
-export function hasBlocking(result, failOn = "high") {
-  return result.findings.some((f) => SEVERITY_ORDER[f.severity] >= SEVERITY_ORDER[failOn]);
+export function hasBlocking(result, failOn = "high", baseline = null, extra = []) {
+  return [...result.findings, ...extra].some((f) => SEVERITY_ORDER[f.severity] >= SEVERITY_ORDER[failOn] && !(baseline && baseline.has(f.fingerprint)));
+}
+
+export function formatCross(findings, { failOn = "high", baseline = null } = {}) {
+  const lines = [`${c("1", "mcpfrisk")} — cross-server analysis: ${findings.length} finding${findings.length === 1 ? "" : "s"}`];
+  if (!findings.length) { lines.push(`  ${c("32", "✓")} no tool shadowing or cross-server overrides`); return lines.join("\n"); }
+  for (const f of findings) {
+    const muted = baseline && baseline.has(f.fingerprint);
+    lines.push(`  ${c(muted ? "90" : COLORS[f.severity], MARK[f.severity] + " " + f.severity.padEnd(8))}  ${c("36", sanitize(f.tool))}  ${sanitize(f.message)}${muted ? c("90", " (baselined)") : ""}`);
+  }
+  return lines.join("\n");
+}
+
+const SARIF_LEVEL = { critical: "error", high: "error", medium: "warning", low: "note", info: "note" };
+
+// SARIF 2.1.0 so findings render inline in GitHub code scanning. `items` =
+// [{ target, findings }].
+export function formatSarif(items) {
+  const results = [];
+  for (const { target, findings } of items) {
+    for (const f of findings) {
+      results.push({
+        ruleId: `mcpfrisk/${f.category}`,
+        level: SARIF_LEVEL[f.severity] || "warning",
+        message: { text: sanitize(`${f.tool}: ${f.message}`) },
+        partialFingerprints: { mcpfrisk: f.fingerprint },
+        locations: [{ physicalLocation: { artifactLocation: { uri: sanitize(String(target)) } } }],
+      });
+    }
+  }
+  return JSON.stringify({
+    version: "2.1.0",
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    runs: [{ tool: { driver: { name: "mcpfrisk", informationUri: "https://github.com/ryanda9910/mcpfrisk", rules: [] } }, results }],
+  }, null, 2);
 }
 
 export function formatManifest(result, { target }) {

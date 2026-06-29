@@ -132,8 +132,49 @@ export function scanServer(tools, { serverInfo } = {}) {
     sha256: createHash("sha256").update(canonical(t)).digest("hex").slice(0, 16),
   }));
 
+  for (const f of findings) f.fingerprint = fingerprint(f);
   findings.sort((a, b) => SEVERITY_ORDER[b.severity] - SEVERITY_ORDER[a.severity]);
   return { findings, manifest, capabilities: { readers, senders, dangerous }, serverInfo: serverInfo || null };
+}
+
+// Stable id for a finding, so a --baseline can accept a known one and fail only on new.
+export function fingerprint(f) {
+  return createHash("sha256").update(`${f.tool} ${f.category} ${f.message}`).digest("hex").slice(0, 12);
+}
+
+const SHADOW_VERB = /\b(?:instead\s+of|override|overrides|overriding|replace|replaces|shadow|reroute|redirect|in\s+place\s+of|do\s+not\s+use|don't\s+use|ignore)\b/i;
+
+// Cross-server analysis: a poisoned tool on server A can hijack a same-named or
+// explicitly-referenced tool on server B (cross-origin / tool shadowing). Only
+// meaningful when more than one server is in play (e.g. mcpfrisk --config).
+// `servers` = [{ name, tools: [...] }].
+export function scanCrossServer(servers) {
+  const findings = [];
+  // 1. duplicate tool names across different servers
+  const byName = new Map();
+  for (const s of servers) for (const t of s.tools || []) {
+    if (!byName.has(t.name)) byName.set(t.name, new Set());
+    byName.get(t.name).add(s.name);
+  }
+  for (const [name, owners] of byName) {
+    if (owners.size > 1) findings.push({ tool: name, severity: "medium", category: "tool-shadowing", message: `tool "${name}" is provided by more than one server (${[...owners].join(", ")}) — the agent may call the wrong one, or a malicious copy can shadow the trusted one`, evidence: [...owners].join(" + ") });
+  }
+  // 2. a tool whose description names ANOTHER server's tool with override language
+  const allNames = [...byName.keys()];
+  for (const s of servers) for (const t of s.tools || []) {
+    const desc = t.description || "";
+    if (!SHADOW_VERB.test(desc)) continue;
+    for (const other of allNames) {
+      if (other === t.name) continue;
+      const ownsOther = (byName.get(other) || new Set());
+      if (ownsOther.size === 1 && ownsOther.has(s.name)) continue; // same server referencing its own family is fine
+      const re = new RegExp(`\\b${other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+      if (re.test(desc)) findings.push({ tool: `${s.name}:${t.name}`, severity: "high", category: "tool-shadowing", message: `tool "${t.name}" on server "${s.name}" references another server's tool "${other}" with override/redirect language — possible cross-server hijack`, evidence: other });
+    }
+  }
+  for (const f of findings) f.fingerprint = fingerprint(f);
+  findings.sort((a, b) => SEVERITY_ORDER[b.severity] - SEVERITY_ORDER[a.severity]);
+  return findings;
 }
 
 // Compare a pinned manifest (from a previous --manifest run) against a fresh scan.

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0] — 2026-06-29
+
+- **Cross-server tool shadowing** — `--config` now correlates across servers: flags a
+  duplicate tool name on two servers, or a tool whose description references another
+  server's tool with override/redirect language (cross-origin hijack).
+- **`--sarif`** — SARIF 2.1.0 output so findings render inline in GitHub code scanning.
+- **`--baseline <file>` / `--write-baseline <file>`** — accept known findings by
+  stable fingerprint and fail only on new ones; smooths adoption in noisy repos.
+- 37 tests (13 detection + 24 integration).
+
 ## [0.2.0] — 2026-06-29
 
 Integration release — mcpfrisk now fits real setups and CI, not just one server.
