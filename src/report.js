@@ -43,6 +43,20 @@ export function formatManifest(result, { target }) {
   return JSON.stringify({ target, serverInfo: result.serverInfo, tools: result.manifest }, null, 2);
 }
 
+export function formatDrift(diff, { target }) {
+  const lines = [`${c("1", "mcpfrisk")} — rug-pull check: ${sanitize(target)}`];
+  if (!diff.drift) {
+    lines.push(`  ${c("32", "✓")} no drift — every tool matches the pinned manifest`);
+    return lines.join("\n");
+  }
+  for (const n of diff.changed) lines.push(`  ${c("31", "✗ changed")}  ${c("36", sanitize(n))}  tool definition no longer matches what you pinned`);
+  for (const n of diff.removed) lines.push(`  ${c("33", "⚠ removed")}  ${c("36", sanitize(n))}  tool was in the pin but is gone now`);
+  for (const n of diff.added) lines.push(`  ${c("33", "⚠ added")}    ${c("36", sanitize(n))}  new tool that was not in the pin`);
+  lines.push("");
+  lines.push(c("31", `Drift detected (${diff.changed.length} changed, ${diff.removed.length} removed, ${diff.added.length} added) — re-review before trusting this server.`));
+  return lines.join("\n");
+}
+
 function truncate(s, n) { s = sanitize(String(s)); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
 // Server-controlled text (tool names, evidence snippets) is printed to a terminal.

@@ -51,21 +51,43 @@ because this is the thing you point at untrusted code.
 ## Use it
 
 ```bash
+# scan everything you already have installed (Claude Desktop / Claude Code / Cursor / VS Code)
+npx github:ryanda9910/mcpfrisk --config
+
 # scan a server you launch over stdio (it only does initialize + tools/list)
 npx github:ryanda9910/mcpfrisk -- npx -y @modelcontextprotocol/server-filesystem /tmp
 
-# scan a saved tools/list response
-npx github:ryanda9910/mcpfrisk --tools dump.json
+# scan a remote Streamable HTTP server
+npx github:ryanda9910/mcpfrisk --url https://mcp.example.com/mcp
 
-# machine-readable, for CI
+# scan a saved tools/list response, or emit machine-readable output for CI
+npx github:ryanda9910/mcpfrisk --tools dump.json
 npx github:ryanda9910/mcpfrisk --json -- node ./my-server.js
 
-# pin a manifest now, diff it later to catch a rug-pull
+# pin a manifest now, fail later if the server quietly changed a tool (rug-pull)
 npx github:ryanda9910/mcpfrisk --manifest -- npx -y some-server > pinned.json
+npx github:ryanda9910/mcpfrisk --check pinned.json -- npx -y some-server
 ```
 
-Exit code is `0` when clean, `1` when a finding reaches `--fail-on` (default
-`high`), `2` on a usage or connection error — so it drops straight into CI.
+`--config` auto-detects the usual config locations (`claude_desktop_config.json`,
+`~/.cursor/mcp.json`, project `.mcp.json` / `.vscode/mcp.json`), scans every server
+declared there, and dedupes ones wired into more than one client.
+
+Exit code is `0` when clean, `1` when a finding reaches `--fail-on` (default `high`)
+or the server drifted from a pin, `2` on a usage or connection error — so it drops
+straight into CI.
+
+## In CI (GitHub Action)
+
+```yaml
+- uses: ryanda9910/mcpfrisk@main
+  with:
+    args: "-- node ./dist/server.js"        # or "--url https://host/mcp", or "--config"
+```
+
+The job fails on any high+ finding. Pin tool definitions and gate on rug-pulls with
+`args: "--check pinned.json -- node ./dist/server.js"`. Full example in
+[.github/workflows/example-usage.yml](.github/workflows/example-usage.yml).
 
 ## Real runs
 
@@ -76,11 +98,13 @@ silent on a clean one, and raised no false high-severity alarm on the official
 
 ## Why you can trust the output
 
-The detection engine is pure and covered by a [test suite](test/detect.test.mjs):
+The detection engine is pure and covered by tests, and the transports / config
+parsing / rug-pull diff have their own [integration suite](test/integration.test.mjs):
 
 ```
-$ node test/detect.test.mjs
-PASS — 13 passed, 0 failed
+$ npm test
+PASS — 13 passed, 0 failed     # detection
+PASS — 15 passed, 0 failed     # stdio + HTTP + config + diff
 ```
 
 ## What it does not do

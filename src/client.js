@@ -1,9 +1,64 @@
 // Minimal MCP client. Speaks JSON-RPC 2.0 over a server's stdio (newline-delimited
-// JSON, per the MCP stdio transport) — enough to handshake and pull the tool list.
-// Zero dependencies on purpose: this is the thing we point at untrusted servers.
+// JSON) or Streamable HTTP — enough to handshake and pull the tool list. Zero
+// dependencies on purpose: this is the thing we point at untrusted servers.
 import { spawn } from "node:child_process";
 
 const PROTOCOL_VERSION = "2024-11-05";
+
+// ---- Streamable HTTP transport ----------------------------------------------
+// One endpoint, JSON-RPC over POST; the response is either application/json or an
+// SSE stream (text/event-stream). We only ever send initialize + tools/list.
+export async function fetchToolsViaHttp(url, { timeoutMs = 20000, headers = {} } = {}) {
+  let sessionId = null;
+
+  const rpc = async (body, expectId) => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          ...(sessionId ? { "mcp-session-id": sessionId } : {}),
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      throw new Error(e.name === "AbortError" ? `timed out after ${timeoutMs}ms` : `request failed: ${e.message}`);
+    } finally {
+      clearTimeout(t);
+    }
+    const sid = res.headers.get("mcp-session-id");
+    if (sid) sessionId = sid;
+    if (expectId == null) return null; // notification — no response body needed
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+    const ct = res.headers.get("content-type") || "";
+    const text = await res.text();
+    const msg = ct.includes("text/event-stream") ? parseSseFor(text, expectId) : JSON.parse(text);
+    if (!msg) throw new Error("no JSON-RPC response found in server reply");
+    if (msg.error) throw new Error(`server error ${msg.error.code}: ${msg.error.message}`);
+    return msg.result;
+  };
+
+  const init = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "mcpfrisk", version: "0.2.0" } } }, 1);
+  await rpc({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }, null);
+  const list = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, 2);
+  return { serverInfo: init?.serverInfo || null, tools: list?.tools || [] };
+}
+
+function parseSseFor(text, id) {
+  // SSE frames separated by blank lines; collect `data:` payloads, find the one for id.
+  for (const frame of text.split(/\r?\n\r?\n/)) {
+    const data = frame.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+    if (!data) continue;
+    try { const m = JSON.parse(data); if (m.id === id) return m; } catch {}
+  }
+  return null;
+}
 
 // Connect to an MCP server launched as a subprocess, return its advertised tools
 // (and serverInfo). Never executes any tool — only initialize + tools/list.
@@ -60,7 +115,7 @@ export async function fetchToolsViaStdio(command, args = [], { timeoutMs = 20000
       const init = await request("initialize", {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: {},
-        clientInfo: { name: "mcpfrisk", version: "0.1.0" },
+        clientInfo: { name: "mcpfrisk", version: "0.2.0" },
       });
       notify("notifications/initialized", {});
       const list = await request("tools/list", {});

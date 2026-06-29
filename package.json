@@ -1,11 +1,11 @@
 {
   "name": "mcpfrisk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Frisk an MCP server's tools for poisoning, hidden instructions, and exfil paths before you connect it.",
   "type": "module",
   "bin": { "mcpfrisk": "bin/mcpfrisk.js" },
   "files": ["bin/", "src/"],
-  "scripts": { "test": "node test/detect.test.mjs" },
+  "scripts": { "test": "node test/detect.test.mjs && node test/integration.test.mjs" },
   "engines": { "node": ">=18" },
   "keywords": ["mcp", "model-context-protocol", "security", "tool-poisoning", "prompt-injection", "ai-agents", "scanner", "llm-security"],
   "license": "MIT",

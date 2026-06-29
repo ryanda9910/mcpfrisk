@@ -38,15 +38,22 @@ MCP 服务器给你的 agent 一份工具清单，而 agent 会信任工具的**
 ## 使用
 
 ```bash
+# 扫描你已安装的所有 MCP 服务器（Claude Desktop / Claude Code / Cursor / VS Code）
+npx github:ryanda9910/mcpfrisk --config
+
 # 通过 stdio 扫描你启动的服务器（只做 initialize + tools/list）
 npx github:ryanda9910/mcpfrisk -- npx -y @modelcontextprotocol/server-filesystem /tmp
 
-# 扫描保存的 tools/list 响应
-npx github:ryanda9910/mcpfrisk --tools dump.json
+# 扫描远程 Streamable HTTP 服务器
+npx github:ryanda9910/mcpfrisk --url https://mcp.example.com/mcp
 
-# 给 CI 用的机器可读输出
-npx github:ryanda9910/mcpfrisk --json -- node ./my-server.js
+# 先固定清单，之后若服务器悄悄改动工具（rug-pull）则失败
+npx github:ryanda9910/mcpfrisk --manifest -- npx -y some-server > pinned.json
+npx github:ryanda9910/mcpfrisk --check pinned.json -- npx -y some-server
 ```
+
+在 CI 中用 GitHub Action：`uses: ryanda9910/mcpfrisk@main`，配合
+`args: "-- node ./dist/server.js"` —— 出现 high+ 发现时任务失败。
 
 退出码：干净为 `0`，达到 `--fail-on`（默认 `high`）为 `1`，连接/用法错误为 `2`，可直接接入 CI。
 

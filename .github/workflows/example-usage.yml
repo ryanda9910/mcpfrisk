@@ -1,0 +1,19 @@
+# Example: gate a PR on mcpfrisk. Copy into your own MCP-server repo's
+# .github/workflows/. The job fails if mcpfrisk finds a high+ issue.
+name: mcpfrisk
+on: [push, pull_request]
+jobs:
+  frisk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      # scan the server this repo builds (adjust the command to your server)
+      - uses: ryanda9910/mcpfrisk@main
+        with:
+          args: "-- node ./dist/server.js"
+      # or pin tool definitions and fail on any later drift:
+      # - uses: ryanda9910/mcpfrisk@main
+      #   with:
+      #     args: "--check pinned.json -- node ./dist/server.js"

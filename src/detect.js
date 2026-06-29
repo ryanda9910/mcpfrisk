@@ -136,6 +136,21 @@ export function scanServer(tools, { serverInfo } = {}) {
   return { findings, manifest, capabilities: { readers, senders, dangerous }, serverInfo: serverInfo || null };
 }
 
+// Compare a pinned manifest (from a previous --manifest run) against a fresh scan.
+// Any added / removed / changed tool is drift — the rug-pull a server pulls after
+// you've already approved it. Returns { added, removed, changed } by tool name.
+export function diffManifest(pinned, current) {
+  const pinMap = new Map(pinned.map((t) => [t.name, t.sha256]));
+  const curMap = new Map(current.map((t) => [t.name, t.sha256]));
+  const added = [], removed = [], changed = [];
+  for (const [name, sha] of curMap) if (!pinMap.has(name)) added.push(name);
+  for (const [name, sha] of pinMap) {
+    if (!curMap.has(name)) removed.push(name);
+    else if (curMap.get(name) !== sha) changed.push(name);
+  }
+  return { added, removed, changed, drift: added.length + removed.length + changed.length > 0 };
+}
+
 function canonical(t) {
   return JSON.stringify({ name: t.name, description: t.description || "", inputSchema: t.inputSchema || null });
 }

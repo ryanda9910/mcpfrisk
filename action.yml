@@ -1,0 +1,18 @@
+name: "mcpfrisk"
+description: "Frisk an MCP server's tools for poisoning, hidden instructions, and exfil paths. Fails the job on a blocking finding."
+branding:
+  icon: "shield"
+  color: "green"
+inputs:
+  args:
+    description: 'Arguments passed to mcpfrisk, e.g. "-- npx -y your-mcp-server", "--url https://host/mcp", or "--config". Run with "--check pin.json -- ..." to gate on rug-pulls.'
+    required: true
+  ref:
+    description: "git ref of ryanda9910/mcpfrisk to run"
+    required: false
+    default: "main"
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      run: npx -y "github:ryanda9910/mcpfrisk#${{ inputs.ref }}" ${{ inputs.args }}

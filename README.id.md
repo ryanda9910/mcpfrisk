@@ -45,15 +45,22 @@ ini benda yang kamu arahkan ke kode yang gak dipercaya.
 ## Pakai
 
 ```bash
+# scan semua server MCP yang udah kamu pasang (Claude Desktop / Claude Code / Cursor / VS Code)
+npx github:ryanda9910/mcpfrisk --config
+
 # scan server lewat stdio (cuma initialize + tools/list)
 npx github:ryanda9910/mcpfrisk -- npx -y @modelcontextprotocol/server-filesystem /tmp
 
-# scan respons tools/list yang disimpan
-npx github:ryanda9910/mcpfrisk --tools dump.json
+# scan server remote Streamable HTTP
+npx github:ryanda9910/mcpfrisk --url https://mcp.example.com/mcp
 
-# output buat CI
-npx github:ryanda9910/mcpfrisk --json -- node ./my-server.js
+# pin manifest sekarang, gagalkan nanti kalau server diam-diam ngubah tool (rug-pull)
+npx github:ryanda9910/mcpfrisk --manifest -- npx -y some-server > pinned.json
+npx github:ryanda9910/mcpfrisk --check pinned.json -- npx -y some-server
 ```
+
+Di CI pakai GitHub Action: `uses: ryanda9910/mcpfrisk@main` dengan
+`args: "-- node ./dist/server.js"` — job gagal kalau ada temuan high+.
 
 Exit code `0` kalau bersih, `1` kalau ada temuan mencapai `--fail-on` (default
 `high`), `2` kalau error koneksi/penggunaan — langsung pas buat CI.

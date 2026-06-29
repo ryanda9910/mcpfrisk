@@ -1,0 +1,20 @@
+# Changelog
+
+## [0.2.0] — 2026-06-29
+
+Integration release — mcpfrisk now fits real setups and CI, not just one server.
+
+- **`--config`** — auto-detect MCP client config files (Claude Desktop, Claude Code,
+  Cursor, VS Code) and scan every server you have installed, deduped.
+- **`--url`** — scan a remote Streamable HTTP MCP server (JSON or SSE response),
+  in addition to stdio servers.
+- **`--check <pin.json>`** — diff a server against a saved `--manifest` and exit
+  non-zero on any added / removed / changed tool (rug-pull detection).
+- **GitHub Action** (`ryanda9910/mcpfrisk@main`) — gate a PR on poisoning or drift.
+- More tests: 13 detection + 15 integration (stdio, HTTP, config parsing, diff).
+
+## [0.1.0] — 2026-06-29
+
+First release. Scan an MCP server's tools over stdio for tool poisoning, invisible
+text, secret-harvesting parameters, encoded payloads, and exfil paths; `--manifest`
+pinning; control-character sanitization of server text; CI-gating exit codes.
