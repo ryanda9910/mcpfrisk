@@ -93,7 +93,7 @@ straight into CI.
 
 The job fails on any high+ finding. Pin tool definitions and gate on rug-pulls with
 `args: "--check pinned.json -- node ./dist/server.js"`. Full example in
-[.github/workflows/example-usage.yml](.github/workflows/example-usage.yml).
+[examples/github-workflow.yml](examples/github-workflow.yml).
 
 ## Real runs
 
@@ -110,7 +110,7 @@ parsing / rug-pull diff have their own [integration suite](test/integration.test
 ```
 $ npm test
 PASS — 13 passed, 0 failed     # detection
-PASS — 15 passed, 0 failed     # stdio + HTTP + config + diff
+PASS — 24 passed, 0 failed     # stdio + HTTP + config + diff + cross-server + sarif
 ```
 
 ## What it does not do
